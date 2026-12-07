@@ -631,9 +631,33 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
             builder: (context, snapshot) {
               final resolved = snapshot.data;
               if (resolved == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(18),
-                  child: Center(child: CircularProgressIndicator()),
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.broken_image_outlined, color: Colors.redAccent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _en
+                              ? 'Image unavailable. Check your connection and try again.'
+                              : 'Image indisponible. Vérifiez la connexion puis réessayez.',
+                          style: const TextStyle(color: Color(0xFF475569)),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: _en ? 'Retry' : 'Réessayer',
+                        onPressed: () => setState(() {}),
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    ],
+                  ),
                 );
               }
               final image = resolved is File
@@ -671,10 +695,16 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
                       child: image,
                     ),
                   ),
-                  if ((block['caption'] ?? '').toString().trim().isNotEmpty)
+                  final caption = (block[_en ? 'caption_en' : 'caption_fr'] ??
+                          block['caption'] ??
+                          block[_en ? 'caption_fr' : 'caption_en'] ??
+                          '')
+                      .toString()
+                      .trim();
+                  if (caption.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 7),
-                      child: Text(block['caption'].toString(),
+                      child: Text(caption,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: _fontSize - 2, color: Colors.black54)),
                     ),
