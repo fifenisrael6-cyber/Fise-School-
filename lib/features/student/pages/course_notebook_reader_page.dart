@@ -678,6 +678,12 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
                         child: Text('Image indisponible. Vérifiez la connexion puis réessayez.'),
                       ),
                     );
+              final caption = (block[_en ? 'caption_en' : 'caption_fr'] ??
+                      block['caption'] ??
+                      block[_en ? 'caption_fr' : 'caption_en'] ??
+                      '')
+                  .toString()
+                  .trim();
               return Container(
                 width: double.infinity,
                 margin: const EdgeInsets.symmetric(vertical: 10),
@@ -695,12 +701,6 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
                       child: image,
                     ),
                   ),
-                  final caption = (block[_en ? 'caption_en' : 'caption_fr'] ??
-                          block['caption'] ??
-                          block[_en ? 'caption_fr' : 'caption_en'] ??
-                          '')
-                      .toString()
-                      .trim();
                   if (caption.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 7),
