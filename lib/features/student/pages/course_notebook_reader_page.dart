@@ -394,16 +394,50 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
     return NotebookPagePagination.expandLegacyPages(source, fontSize: _fontSize);
   }
 
+  String _imagePathForBlock(Map<String, dynamic> block) {
+    return (block['storage_path'] ??
+            block['storagePath'] ??
+            block['image_path'] ??
+            block['image_url'] ??
+            block['path'] ??
+            block['url'] ??
+            '')
+        .toString()
+        .trim();
+  }
+
   Future<Object?> _resolveImage(String path) async {
+    final normalizedPath = path.trim();
+    if (normalizedPath.isEmpty) return null;
+
+    // Older course publishers may store a complete image URL instead of a
+    // private Storage object path. Render those URLs directly.
+    if (normalizedPath.startsWith('https://') ||
+        normalizedPath.startsWith('http://')) {
+      return normalizedPath;
+    }
+
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId != null) {
-      final cached = await NotebookImageCache.getCached(userId: userId, storagePath: path);
-      if (cached != null) return cached;
-      final downloaded = await NotebookImageCache.download(userId: userId, storagePath: path);
-      if (downloaded != null) return downloaded;
+      try {
+        final cached = await NotebookImageCache.getCached(
+          userId: userId,
+          storagePath: normalizedPath,
+        );
+        if (cached != null) return cached;
+        final downloaded = await NotebookImageCache.download(
+          userId: userId,
+          storagePath: normalizedPath,
+        );
+        if (downloaded != null) return downloaded;
+      } catch (_) {
+        // A cache failure must not prevent the signed-URL fallback below.
+      }
     }
     try {
-      return await Supabase.instance.client.storage.from('chapter-content').createSignedUrl(path, 900);
+      return await Supabase.instance.client.storage
+          .from('chapter-content')
+          .createSignedUrl(normalizedPath, 900);
     } catch (_) {
       return null;
     }
@@ -416,7 +450,7 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
       if (raw is! List) continue;
       for (final block in raw.whereType<Map>()) {
         if (block['type'] != 'image') continue;
-        final path = block['storage_path']?.toString().trim() ?? '';
+        final path = _imagePathForBlock(Map<String, dynamic>.from(block));
         if (path.isNotEmpty && !paths.contains(path)) paths.add(path);
       }
     }
@@ -624,7 +658,7 @@ class _CourseNotebookReaderPageState extends State<CourseNotebookReaderPage> {
             ),
           );
         case 'image' || 'diagram':
-          final imagePath = (block['storage_path'] ?? block['path'] ?? '').toString();
+          final imagePath = _imagePathForBlock(block);
           if (imagePath.isEmpty) return const SizedBox.shrink();
           return FutureBuilder<Object?>(
             future: _resolveImage(imagePath),
